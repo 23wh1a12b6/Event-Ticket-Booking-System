@@ -983,3 +983,54 @@ def test_search_events_rejects_invalid_price_range(client):
     )
 
     assert response.status_code == 422
+def test_add_seats_rejects_zero_seats(client):
+    from datetime import datetime, timedelta
+    from app.database import get_db
+    from app.models import Event, User
+    from app.services.security import create_access_token
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    try:
+        admin = User(
+            username="zeroseatadmin",
+            email="zeroseatadmin@example.com",
+            hashed_password="hashed-password",
+            role="admin"
+        )
+        db.add(admin)
+        db.commit()
+        db.refresh(admin)
+
+        event = Event(
+            event_code="ZEROSEAT101",
+            name="Test Event",
+            venue="Hyderabad",
+            category="Technology",
+            event_datetime=datetime.now() + timedelta(days=30),
+            ticket_price=500.00,
+            seats_available=50
+        )
+        db.add(event)
+        db.commit()
+        db.refresh(event)
+
+        token = create_access_token({"sub": str(admin.id)})
+
+        response = client.post(
+            f"/api/events/{event.id}/add-seats",
+            json={"seats_to_add": 0},
+            headers={"Authorization": f"Bearer {token}"}
+        )
+
+        assert response.status_code == 422
+
+        db.refresh(event)
+        assert event.seats_available == 50
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
