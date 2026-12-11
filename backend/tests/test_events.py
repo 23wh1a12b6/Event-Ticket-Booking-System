@@ -949,3 +949,9 @@ def test_search_events_by_price_range(client):
             next(db_generator)
         except StopIteration:
             pass
+def test_add_seats_schema_accepts_assessment_seats_field():
+    from app.schemas.add_seats import AddSeats
+
+    seats = AddSeats(seats=20)
+
+    assert seats.seats_to_add == 20

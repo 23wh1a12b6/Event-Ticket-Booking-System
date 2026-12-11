@@ -148,3 +148,9 @@ def test_booking_rejects_zero_tickets(client):
     )
 
     assert response.status_code == 401
+def test_booking_schema_accepts_assessment_tickets_field():
+    from app.schemas.booking import BookingCreate
+
+    booking = BookingCreate(tickets=2)
+
+    assert booking.ticket_count == 2
