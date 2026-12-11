@@ -56,3 +56,10 @@ def test_get_db_closes_session_after_use():
             pass
 
         mock_session.close.assert_called_once()
+def test_database_file_is_inside_backend_directory():
+    from pathlib import Path
+
+    expected_path = Path(__file__).resolve().parents[1] / "event_booking.db"
+    actual_path = Path(engine.url.database).resolve()
+
+    assert actual_path == expected_path
