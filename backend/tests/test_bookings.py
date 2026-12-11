@@ -201,3 +201,37 @@ def test_booking_schema_accepts_assessment_tickets_field():
     booking = BookingCreate(tickets=2)
 
     assert booking.ticket_count == 2
+def test_booking_nonexistent_event_returns_404(client):
+    from app.database import get_db
+    from app.models import User
+    from app.services.security import create_access_token
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    try:
+        user = User(
+            username="missingeventuser",
+            email="missingeventuser@example.com",
+            hashed_password="hashed-password",
+            role="user"
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+        token = create_access_token({"sub": str(user.id)})
+
+        response = client.post(
+            "/api/events/99999/book",
+            json={"ticket_count": 2},
+            headers={"Authorization": f"Bearer {token}"}
+        )
+
+        assert response.status_code == 404
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
