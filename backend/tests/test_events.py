@@ -230,7 +230,6 @@ def test_create_event_rejects_regular_user(client):
         db.add(user)
         db.commit()
         db.refresh(user)
-
         token = create_access_token({"sub": str(user.id)})
 
         response = client.post(
@@ -716,6 +715,111 @@ def test_admin_can_delete_event(client):
         ).first()
 
         assert deleted_event is None
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
+def test_admin_can_add_seats_to_event(client):
+    from datetime import datetime, timedelta
+
+    from app.database import get_db
+    from app.models import Event, User
+    from app.services.security import create_access_token
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    admin = User(
+        username="seatadmin",
+        email="seatadmin@example.com",
+        hashed_password="hashed-password",
+        role="admin"
+    )
+    db.add(admin)
+    db.commit()
+    db.refresh(admin)
+
+    event = Event(
+        event_code="SEAT101",
+        name="Python Conference",
+        venue="Hyderabad",
+        category="Technology",
+        event_datetime=datetime.now() + timedelta(days=30),
+        ticket_price=500.00,
+        seats_available=50
+    )
+    db.add(event)
+    db.commit()
+    db.refresh(event)
+
+    token = create_access_token({"sub": str(admin.id)})
+
+    response = client.post(
+        f"/api/events/{event.id}/add-seats",
+        json={"seats_to_add": 20},
+        headers={"Authorization": f"Bearer {token}"}
+    )
+
+    assert response.status_code == 200
+
+    db.refresh(event)
+    assert event.seats_available == 70
+
+    try:
+        next(db_generator)
+    except StopIteration:
+        pass
+def test_add_seats_requires_authentication(client):
+    response = client.post(
+        "/api/events/{event.id}/add-seats",
+        json={}
+    )
+def test_add_seats_rejects_regular_user(client):
+    from datetime import datetime, timedelta
+    from app.database import get_db
+    from app.models import Event, User
+    from app.services.security import create_access_token
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    try:
+        user = User(
+            username="normaluser",
+            email="normal@example.com",
+            hashed_password="hashed_password",
+            role="user"
+        )
+
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+        event = Event(
+            event_code="USERSEAT101",
+            name="Test Event",
+            venue="Hyderabad",
+            category="Technology",
+            event_datetime=datetime.now() + timedelta(days=30),
+            ticket_price=500.00,
+            seats_available=50
+        )
+
+        db.add(event)
+        db.commit()
+        db.refresh(event)
+
+        token = create_access_token({"sub": str(user.id)})
+
+        response = client.post(
+            f"/api/events/{event.id}/add-seats",
+            json={"seats_to_add": 10},
+            headers={"Authorization": f"Bearer {token}"}
+        )
+
+        assert response.status_code == 403
 
     finally:
         try:

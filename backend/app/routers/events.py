@@ -3,7 +3,7 @@ from datetime import datetime
 from app.schemas.event_update import EventUpdate
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-
+from app.schemas.add_seats import AddSeats
 from app.database import get_db
 from app.models import Event
 from app.dependencies import require_admin
@@ -170,5 +170,32 @@ def delete_event(
 
     return {
         "message": "Event deleted successfully"
+    }
+@router.post("/{event_id}/add-seats")
+def add_seats(
+    event_id: int,
+    seat_data: AddSeats,
+    db: Session = Depends(get_db),
+    current_admin=Depends(require_admin)
+):
+    event = db.query(Event).filter(
+        Event.id == event_id
+    ).first()
+
+    if not event:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found"
+        )
+
+    event.seats_available += seat_data.seats_to_add
+
+    db.commit()
+    db.refresh(event)
+
+    return {
+        "message": "Seats added successfully",
+        "event_id": event.id,
+        "seats_available": event.seats_available
     }
 
