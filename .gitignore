@@ -26,3 +26,6 @@ frontend/dist/
 # IDE files
 .vscode/
 .idea/
+# Allow safe environment template
+!.env.example
+!**/.env.example

@@ -2,7 +2,15 @@ from passlib.context import CryptContext
 from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException, status
 from jose import jwt
-SECRET_KEY = "development-secret-key-change-before-deployment"
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+SECRET_KEY = os.getenv(
+    "SECRET_KEY",
+    "development-secret-key-change-before-deployment"
+)
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
 
