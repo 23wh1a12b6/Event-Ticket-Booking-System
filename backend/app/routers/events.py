@@ -20,6 +20,34 @@ def get_events(db: Session = Depends(get_db)):
     ).all()
     return events
 
+@router.get("/search")
+def search_events(
+    name: str = None,
+    category: str = None,
+    venue: str = None,
+    db: Session = Depends(get_db)
+):
+    query = db.query(Event).filter(
+        Event.event_datetime >= datetime.now()
+    )
+
+    if name:
+        query = query.filter(
+            Event.name.ilike(f"%{name}%")
+        )
+
+    if category:
+        query = query.filter(
+            Event.category.ilike(f"%{category}%")
+        )
+
+    if venue:
+        query = query.filter(
+            Event.venue.ilike(f"%{venue}%")
+        )
+
+    return query.all()
+
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_event(
@@ -67,3 +95,4 @@ def create_event(
         "ticket_price": event.ticket_price,
         "seats_available": event.seats_available
     }
+

@@ -440,3 +440,108 @@ def test_create_event_rejects_past_event(client):
             next(db_generator)
         except StopIteration:
             pass
+def test_search_events_by_name(client):
+    from datetime import datetime, timedelta
+    from app.models import Event
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    event = Event(
+        event_code="SEARCH101",
+        name="Python Developer Conference",
+        venue="Hyderabad",
+        category="Technology",
+        event_datetime=datetime.now() + timedelta(days=30),
+        ticket_price=500,
+        seats_available=100
+    )
+
+    try:
+        db.add(event)
+        db.commit()
+
+        response = client.get(
+            "/api/events/search",
+            params={"name": "Python"}
+        )
+
+        assert response.status_code == 200
+        assert len(response.json()) == 1
+        assert response.json()[0]["event_code"] == "SEARCH101"
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
+def test_search_events_by_category(client):
+    from datetime import datetime, timedelta
+    from app.models import Event
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    event = Event(
+        event_code="SEARCH102",
+        name="Annual Conference",
+        venue="Hyderabad",
+        category="Technology",
+        event_datetime=datetime.now() + timedelta(days=30),
+        ticket_price=500,
+        seats_available=100
+    )
+
+    try:
+        db.add(event)
+        db.commit()
+
+        response = client.get(
+            "/api/events/search",
+            params={"category": "Technology"}
+        )
+
+        assert response.status_code == 200
+        assert len(response.json()) == 1
+        assert response.json()[0]["event_code"] == "SEARCH102"
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
+def test_search_events_by_venue(client):
+    from datetime import datetime, timedelta
+    from app.models import Event
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    event = Event(
+        event_code="SEARCH103",
+        name="Developer Meetup",
+        venue="Hyderabad Convention Center",
+        category="Technology",
+        event_datetime=datetime.now() + timedelta(days=30),
+        ticket_price=500,
+        seats_available=100
+    )
+
+    try:
+        db.add(event)
+        db.commit()
+
+        response = client.get(
+            "/api/events/search",
+            params={"venue": "Hyderabad"}
+        )
+
+        assert response.status_code == 200
+        assert len(response.json()) == 1
+        assert response.json()[0]["event_code"] == "SEARCH103"
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
