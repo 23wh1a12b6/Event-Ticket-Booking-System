@@ -955,3 +955,21 @@ def test_add_seats_schema_accepts_assessment_seats_field():
     seats = AddSeats(seats=20)
 
     assert seats.seats_to_add == 20
+def test_search_events_rejects_invalid_date_range(client):
+    from datetime import datetime, timedelta
+
+    today = datetime.now()
+
+    response = client.get(
+        "/api/events/search",
+        params={
+            "start_date": (
+                today + timedelta(days=20)
+            ).isoformat(),
+            "end_date": (
+                today + timedelta(days=10)
+            ).isoformat()
+        }
+    )
+
+    assert response.status_code == 422

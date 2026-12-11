@@ -31,6 +31,11 @@ def search_events(
     max_price: float = None,
     db: Session = Depends(get_db)
 ):
+    if start_date and end_date and start_date > end_date:
+        raise HTTPException(
+            status_code=422,
+            detail="Start date must be before or equal to end date"
+        )
     query = db.query(Event).filter(
         Event.event_datetime >= datetime.now()
     )
