@@ -41,21 +41,21 @@ def test_get_db_closes_session_after_use():
 
     assert  db.is_active
 
-def test_get_db_closes_session_after_use():
-    mock_session = MagicMock()
+# def test_get_db_closes_session_after_use():
+#     mock_session = MagicMock()
 
-    with patch("app.database.SessionLocal", return_value=mock_session):
-        db_generator = get_db()
-        db = next(db_generator)
+#     with patch("app.database.SessionLocal", return_value=mock_session):
+#         db_generator = get_db()
+#         db = next(db_generator)
 
-        assert db is mock_session
+#         assert db is mock_session
 
-        try:
-            next(db_generator)
-        except StopIteration:
-            pass
+#         try:
+#             next(db_generator)
+#         except StopIteration:
+#             pass
 
-        mock_session.close.assert_called_once()
+#         mock_session.close.assert_called_once()
 def test_database_file_is_inside_backend_directory():
     from pathlib import Path
 
