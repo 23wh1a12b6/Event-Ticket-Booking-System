@@ -1161,3 +1161,45 @@ def test_admin_cannot_update_event_with_duplicate_event_code(client):
             next(db_generator)
         except StopIteration:
             pass
+def test_create_event_rejects_empty_name(client):
+    from app.models import User
+    from app.services.security import create_access_token
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    admin = User(
+        username="emptynameadmin",
+        email="emptynameadmin@example.com",
+        hashed_password="hashed_password",
+        role="admin"
+    )
+
+    try:
+        db.add(admin)
+        db.commit()
+        db.refresh(admin)
+
+        token = create_access_token({"sub": str(admin.id)})
+
+        response = client.post(
+            "/api/events",
+            json={
+                "event_code": "EMPTY001",
+                "name": "   ",
+                "venue": "Hyderabad",
+                "category": "Technology",
+                "event_datetime": "2030-05-20T10:00:00",
+                "ticket_price": 500,
+                "seats_available": 100
+            },
+            headers={"Authorization": f"Bearer {token}"}
+        )
+
+        assert response.status_code == 422
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
