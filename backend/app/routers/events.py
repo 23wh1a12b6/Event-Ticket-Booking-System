@@ -5,11 +5,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.schemas.add_seats import AddSeats
 from app.database import get_db
-from app.models import Event
-from app.dependencies import require_admin
+# from app.models import Event
+from app.dependencies import get_current_user, require_admin
 from app.schemas.event import EventCreate
-
-
+from app.models import Booking, Event
+from app.schemas.booking import BookingCreate
 router = APIRouter()
 
 
@@ -198,4 +198,55 @@ def add_seats(
         "event_id": event.id,
         "seats_available": event.seats_available
     }
+@router.post("/{event_id}/book", status_code=status.HTTP_201_CREATED)
+def book_tickets(
+    event_id: int,
+    booking_data: BookingCreate,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user)
+):
+    event = db.query(Event).filter(
+        Event.id == event_id
+    ).first()
 
+    if not event:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found"
+        )
+
+    if event.event_datetime < datetime.now():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot book tickets for a past event"
+        )
+
+    if booking_data.ticket_count > event.seats_available:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Not enough seats available"
+        )
+
+    total_price = event.ticket_price * booking_data.ticket_count
+
+    booking = Booking(
+        user_id=current_user.id,
+        event_id=event.id,
+        ticket_count=booking_data.ticket_count,
+        total_price=total_price,
+        status="confirmed"
+    )
+
+    event.seats_available -= booking_data.ticket_count
+
+    db.add(booking)
+    db.commit()
+    db.refresh(booking)
+
+    return {
+        "id": booking.id,
+        "event_id": booking.event_id,
+        "ticket_count": booking.ticket_count,
+        "total_price": booking.total_price,
+        "status": booking.status
+    }
