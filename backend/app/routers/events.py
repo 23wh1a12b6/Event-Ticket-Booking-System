@@ -36,6 +36,15 @@ def search_events(
             status_code=422,
             detail="Start date must be before or equal to end date"
         )
+    if (
+        min_price is not None
+        and max_price is not None
+        and min_price > max_price
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Minimum price must be less than or equal to maximum price"
+        )
     query = db.query(Event).filter(
         Event.event_datetime >= datetime.now()
     )

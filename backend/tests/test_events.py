@@ -973,3 +973,13 @@ def test_search_events_rejects_invalid_date_range(client):
     )
 
     assert response.status_code == 422
+def test_search_events_rejects_invalid_price_range(client):
+    response = client.get(
+        "/api/events/search",
+        params={
+            "min_price": 900,
+            "max_price": 200
+        }
+    )
+
+    assert response.status_code == 422
