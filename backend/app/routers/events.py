@@ -1,6 +1,6 @@
 
 from datetime import datetime
-
+from app.schemas.event_update import EventUpdate
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -82,6 +82,60 @@ def create_event(
     )
 
     db.add(event)
+    db.commit()
+    db.refresh(event)
+
+    return {
+        "id": event.id,
+        "event_code": event.event_code,
+        "name": event.name,
+        "venue": event.venue,
+        "category": event.category,
+        "event_datetime": event.event_datetime,
+        "ticket_price": event.ticket_price,
+        "seats_available": event.seats_available
+    }
+@router.put("/{event_id}")
+def update_event(
+    event_id: int,
+    event_data: EventUpdate,
+    db: Session = Depends(get_db),
+    current_admin=Depends(require_admin)
+):
+    event = db.query(Event).filter(
+        Event.id == event_id
+    ).first()
+
+    if not event:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found"
+        )
+
+    update_data = event_data.model_dump(exclude_unset=True)
+
+    if "event_datetime" in update_data:
+        if update_data["event_datetime"] < datetime.now():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cannot update event to a past date"
+            )
+
+    if "event_code" in update_data:
+        existing_event = db.query(Event).filter(
+            Event.event_code == update_data["event_code"],
+            Event.id != event_id
+        ).first()
+
+        if existing_event:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Event code already exists"
+            )
+
+    for field, value in update_data.items():
+        setattr(event, field, value)
+
     db.commit()
     db.refresh(event)
 

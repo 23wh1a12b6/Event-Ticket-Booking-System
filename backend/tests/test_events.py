@@ -545,3 +545,91 @@ def test_search_events_by_venue(client):
             next(db_generator)
         except StopIteration:
             pass
+def test_update_event_requires_authentication(client):
+    response = client.put(
+        "/api/events/1",
+        json={"name": "Updated Event"}
+    )
+
+    assert response.status_code == 401
+def test_update_event_rejects_regular_user(client):
+    from app.models import User
+    from app.services.security import create_access_token
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    user = User(
+        username="updateuser",
+        email="updateuser@example.com",
+        hashed_password="hashed_password",
+        role="user"
+    )
+
+    try:
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+        token = create_access_token({"sub": str(user.id)})
+
+        response = client.put(
+            "/api/events/1",
+            json={"name": "Updated Event"},
+            headers={"Authorization": f"Bearer {token}"}
+        )
+
+        assert response.status_code == 403
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
+def test_admin_can_update_event(client):
+    from datetime import datetime, timedelta
+    from app.models import User, Event
+    from app.services.security import create_access_token
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    admin = User(
+        username="updateadmin",
+        email="updateadmin@example.com",
+        hashed_password="hashed_password",
+        role="admin"
+    )
+
+    event = Event(
+        event_code="UPDATE101",
+        name="Original Event",
+        venue="Hyderabad",
+        category="Technology",
+        event_datetime=datetime.now() + timedelta(days=30),
+        ticket_price=500,
+        seats_available=100
+    )
+
+    try:
+        db.add_all([admin, event])
+        db.commit()
+        db.refresh(admin)
+        db.refresh(event)
+
+        token = create_access_token({"sub": str(admin.id)})
+
+        response = client.put(
+            f"/api/events/{event.id}",
+            json={"name": "Updated Event"},
+            headers={"Authorization": f"Bearer {token}"}
+        )
+
+        assert response.status_code == 200
+        assert response.json()["name"] == "Updated Event"
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
