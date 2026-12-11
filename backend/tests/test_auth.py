@@ -152,3 +152,56 @@ def test_login_returns_access_token(client):
     assert response.status_code == 200
     assert "access_token" in response.json()
     assert response.json()["token_type"] == "bearer"
+def test_register_assigns_default_user_role(client):
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "username": "newuser",
+            "email": "newuser@example.com",
+            "password": "TestPassword123"
+        }
+    )
+
+    assert response.status_code == 201
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    try:
+        user = db.query(User).filter(
+            User.email == "newuser@example.com"
+        ).first()
+
+        assert user.role == "user"
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
+def test_register_does_not_allow_admin_role(client):
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "username": "normaluser",
+            "email": "normal@example.com",
+            "password": "TestPassword123",
+            "role": "admin"
+        }
+    )
+
+    assert response.status_code == 201
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    try:
+        user = db.query(User).filter(
+            User.email == "normal@example.com"
+        ).first()
+
+        assert user.role == "user"
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass

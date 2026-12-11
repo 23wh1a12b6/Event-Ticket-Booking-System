@@ -44,3 +44,34 @@ def test_get_current_user_rejects_nonexistent_user():
 
     assert exc_info.value.status_code == 401
     assert exc_info.value.detail == "User not found"
+def test_require_admin_allows_admin_user():
+    from app.dependencies import require_admin
+
+    admin_user = User(
+        id=1,
+        username="admin",
+        email="admin@example.com",
+        hashed_password="hashed_password",
+        role="admin"
+    )
+
+    result = require_admin(current_user=admin_user)
+
+    assert result == admin_user
+
+
+def test_require_admin_rejects_regular_user():
+    from app.dependencies import require_admin
+
+    regular_user = User(
+        id=2,
+        username="normaluser",
+        email="user@example.com",
+        hashed_password="hashed_password",
+        role="user"
+    )
+
+    with pytest.raises(HTTPException) as exc_info:
+        require_admin(current_user=regular_user)
+
+    assert exc_info.value.status_code == 403
