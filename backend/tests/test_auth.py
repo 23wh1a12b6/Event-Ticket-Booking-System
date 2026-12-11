@@ -205,3 +205,14 @@ def test_register_does_not_allow_admin_role(client):
             next(db_generator)
         except StopIteration:
             pass
+def test_register_rejects_empty_username(client):
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "username": "   ",
+            "email": "empty@example.com",
+            "password": "TestPassword123"
+        }
+    )
+
+    assert response.status_code == 422
