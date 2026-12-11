@@ -826,3 +826,126 @@ def test_add_seats_rejects_regular_user(client):
             next(db_generator)
         except StopIteration:
             pass
+def test_search_events_by_date_range(client):
+    from datetime import datetime, timedelta
+    from app.database import get_db
+    from app.models import Event
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    today = datetime.now()
+
+    events = [
+        Event(
+            event_code="DATE101",
+            name="Early Event",
+            venue="Hyderabad",
+            category="Technology",
+            event_datetime=today + timedelta(days=10),
+            ticket_price=500,
+            seats_available=100
+        ),
+        Event(
+            event_code="DATE102",
+            name="Middle Event",
+            venue="Hyderabad",
+            category="Technology",
+            event_datetime=today + timedelta(days=20),
+            ticket_price=500,
+            seats_available=100
+        ),
+        Event(
+            event_code="DATE103",
+            name="Late Event",
+            venue="Hyderabad",
+            category="Technology",
+            event_datetime=today + timedelta(days=30),
+            ticket_price=500,
+            seats_available=100
+        )
+    ]
+
+    try:
+        db.add_all(events)
+        db.commit()
+
+        response = client.get(
+            "/api/events/search",
+            params={
+                "start_date": (
+                    today + timedelta(days=15)
+                ).isoformat(),
+                "end_date": (
+                    today + timedelta(days=25)
+                ).isoformat()
+            }
+        )
+
+        assert response.status_code == 200
+        assert len(response.json()) == 1
+        assert response.json()[0]["event_code"] == "DATE102"
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
+def test_search_events_by_price_range(client):
+    from app.database import get_db
+    from app.models import Event
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    events = [
+        Event(
+            event_code="PRICE101",
+            name="Low Price Event",
+            venue="Hyderabad",
+            category="Technology",
+            event_datetime=datetime.now() + timedelta(days=10),
+            ticket_price=100,
+            seats_available=100
+        ),
+        Event(
+            event_code="PRICE102",
+            name="Mid Price Event",
+            venue="Hyderabad",
+            category="Technology",
+            event_datetime=datetime.now() + timedelta(days=20),
+            ticket_price=500,
+            seats_available=100
+        ),
+        Event(
+            event_code="PRICE103",
+            name="High Price Event",
+            venue="Hyderabad",
+            category="Technology",
+            event_datetime=datetime.now() + timedelta(days=30),
+            ticket_price=1000,
+            seats_available=100
+        )
+    ]
+
+    try:
+        db.add_all(events)
+        db.commit()
+
+        response = client.get(
+            "/api/events/search",
+            params={
+                "min_price": 200,
+                "max_price": 800
+            }
+        )
+
+        assert response.status_code == 200
+        assert len(response.json()) == 1
+        assert response.json()[0]["event_code"] == "PRICE102"
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass

@@ -25,6 +25,10 @@ def search_events(
     name: str = None,
     category: str = None,
     venue: str = None,
+    start_date: datetime = None,
+    end_date: datetime = None,
+    min_price: float = None,
+    max_price: float = None,
     db: Session = Depends(get_db)
 ):
     query = db.query(Event).filter(
@@ -45,8 +49,28 @@ def search_events(
         query = query.filter(
             Event.venue.ilike(f"%{venue}%")
         )
+    if start_date:
+        query = query.filter(
+            Event.event_datetime >= start_date
+        )
+    if min_price is not None:
+        query = query.filter(
+            Event.ticket_price >= min_price
+        )
+
+    if max_price is not None:
+        query = query.filter(
+            Event.ticket_price <= max_price
+        )
+
+    if end_date:
+        query = query.filter(
+            Event.event_datetime <= end_date
+        )
 
     return query.all()
+
+
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
