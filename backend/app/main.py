@@ -4,7 +4,15 @@ from app.database import Base, engine
 from app.models import User
 from app.routers.auth import router as auth_router
 from app.routers.events import router as events_router
+from fastapi.middleware.cors import CORSMiddleware
 app = FastAPI()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 Base.metadata.create_all(bind=engine)
 
