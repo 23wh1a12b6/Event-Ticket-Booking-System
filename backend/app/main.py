@@ -1,5 +1,5 @@
 from fastapi import FastAPI
-
+from app.routers.bookings import router as bookings_router
 from app.database import Base, engine
 from app.models import User
 from app.routers.auth import router as auth_router
@@ -17,4 +17,9 @@ app.include_router(
     events_router,
     prefix="/api/events",
     tags=["Events"]
+)
+app.include_router(
+    bookings_router,
+    prefix="/api/bookings",
+    tags=["Bookings"]
 )
