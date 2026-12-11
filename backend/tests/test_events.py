@@ -1103,3 +1103,61 @@ def test_admin_cannot_delete_event_with_existing_bookings(client):
             next(db_generator)
         except StopIteration:
             pass
+def test_admin_cannot_update_event_with_duplicate_event_code(client):
+    from datetime import datetime, timedelta
+    from app.models import User, Event
+    from app.services.security import create_access_token
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    admin = User(
+        username="duplicateupdateadmin",
+        email="duplicateupdateadmin@example.com",
+        hashed_password="hashed_password",
+        role="admin"
+    )
+
+    event1 = Event(
+        event_code="UPDATE201",
+        name="First Event",
+        venue="Hyderabad",
+        category="Technology",
+        event_datetime=datetime.now() + timedelta(days=30),
+        ticket_price=500,
+        seats_available=100
+    )
+
+    event2 = Event(
+        event_code="UPDATE202",
+        name="Second Event",
+        venue="Hyderabad",
+        category="Technology",
+        event_datetime=datetime.now() + timedelta(days=40),
+        ticket_price=600,
+        seats_available=100
+    )
+
+    try:
+        db.add_all([admin, event1, event2])
+        db.commit()
+        db.refresh(admin)
+        db.refresh(event1)
+        db.refresh(event2)
+
+        token = create_access_token({"sub": str(admin.id)})
+
+        response = client.put(
+            f"/api/events/{event1.id}",
+            json={"event_code": "UPDATE202"},
+            headers={"Authorization": f"Bearer {token}"}
+        )
+
+        assert response.status_code == 409
+        assert response.json()["detail"] == "Event code already exists"
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
