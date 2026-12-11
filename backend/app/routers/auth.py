@@ -3,16 +3,14 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import User
-from app.schemas.auth import UserRegister
-from app.services.security import hash_password
 from app.schemas.auth import UserRegister, UserLogin
-from app.services.security import hash_password, verify_password
-router = APIRouter()
 from app.services.security import (
     hash_password,
     verify_password,
-    create_access_token
+    create_access_token,
 )
+
+router = APIRouter()
 
 @router.post("/register", status_code=201)
 def register(
