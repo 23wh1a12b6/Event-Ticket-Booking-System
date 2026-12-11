@@ -1034,3 +1034,72 @@ def test_add_seats_rejects_zero_seats(client):
             next(db_generator)
         except StopIteration:
             pass
+def test_admin_cannot_delete_event_with_existing_bookings(client):
+    from datetime import datetime, timedelta
+    from app.database import get_db
+    from app.models import User, Event, Booking
+    from app.services.security import create_access_token
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    try:
+        admin = User(
+            username="bookingdeleteadmin",
+            email="bookingdeleteadmin@example.com",
+            hashed_password="hashed-password",
+            role="admin"
+        )
+        user = User(
+            username="bookinguser",
+            email="bookinguser@example.com",
+            hashed_password="hashed-password",
+            role="user"
+        )
+
+        db.add_all([admin, user])
+        db.commit()
+        db.refresh(admin)
+        db.refresh(user)
+
+        event = Event(
+            event_code="BOOKDELETE101",
+            name="Booked Event",
+            venue="Hyderabad",
+            category="Technology",
+            event_datetime=datetime.now() + timedelta(days=30),
+            ticket_price=500,
+            seats_available=48
+        )
+        db.add(event)
+        db.commit()
+        db.refresh(event)
+
+        booking = Booking(
+            user_id=user.id,
+            event_id=event.id,
+            ticket_count=2,
+            total_price=1000,
+            status="confirmed"
+        )
+        db.add(booking)
+        db.commit()
+
+        token = create_access_token({"sub": str(admin.id)})
+
+        response = client.delete(
+            f"/api/events/{event.id}",
+            headers={"Authorization": f"Bearer {token}"}
+        )
+
+        assert response.status_code == 409
+
+        assert db.query(Event).filter(
+            Event.id == event.id
+        ).first() is not None
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass

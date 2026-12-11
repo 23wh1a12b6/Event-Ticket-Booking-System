@@ -202,6 +202,15 @@ def delete_event(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Event not found"
         )
+    existing_booking = db.query(Booking).filter(
+    Booking.event_id == event_id
+).first()
+
+    if existing_booking:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Cannot delete an event with existing bookings"
+        )
 
     db.delete(event)
     db.commit()
