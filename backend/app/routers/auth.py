@@ -8,7 +8,11 @@ from app.services.security import hash_password
 from app.schemas.auth import UserRegister, UserLogin
 from app.services.security import hash_password, verify_password
 router = APIRouter()
-
+from app.services.security import (
+    hash_password,
+    verify_password,
+    create_access_token
+)
 
 @router.post("/register", status_code=201)
 def register(
@@ -58,7 +62,13 @@ def login(
             detail="Invalid email or password"
         )
 
+    access_token = create_access_token(
+        {"sub": str(user.id)}
+    )
+
     return {
         "message": "Login successful",
-        "user_id": user.id
+        "user_id": user.id,
+        "access_token": access_token,
+        "token_type": "bearer"
     }

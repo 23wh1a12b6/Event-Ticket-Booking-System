@@ -131,3 +131,24 @@ def test_login_rejects_unregistered_email(client):
     )
 
     assert response.status_code == 401
+def test_login_returns_access_token(client):
+    client.post(
+        "/api/auth/register",
+        json={
+            "username": "navya",
+            "email": "navya@example.com",
+            "password": "TestPassword123"
+        }
+    )
+
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "navya@example.com",
+            "password": "TestPassword123"
+        }
+    )
+
+    assert response.status_code == 200
+    assert "access_token" in response.json()
+    assert response.json()["token_type"] == "bearer"
