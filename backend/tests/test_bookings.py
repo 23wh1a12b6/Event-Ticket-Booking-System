@@ -142,12 +142,59 @@ def test_booking_rejects_insufficient_seats(client):
         except StopIteration:
             pass
 def test_booking_rejects_zero_tickets(client):
-    response = client.post(
-        "/api/events/1/book",
-        json={"ticket_count": 0}
-    )
+    from datetime import datetime, timedelta
 
-    assert response.status_code == 401
+    from app.database import get_db
+    from app.models import Event, User
+    from app.services.security import create_access_token
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    try:
+        user = User(
+            username="zerobookuser",
+            email="zerobookuser@example.com",
+            hashed_password="hashed-password",
+            role="user"
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+        event = Event(
+            event_code="ZERO101",
+            name="Test Event",
+            venue="Hyderabad",
+            category="Technology",
+            event_datetime=datetime.now() + timedelta(days=30),
+            ticket_price=500,
+            seats_available=50
+        )
+        db.add(event)
+        db.commit()
+        db.refresh(event)
+
+        token = create_access_token({"sub": str(user.id)})
+
+        response = client.post(
+            f"/api/events/{event.id}/book",
+            json={"ticket_count": 0},
+            headers={"Authorization": f"Bearer {token}"}
+        )
+
+        assert response.status_code == 422
+
+        db.refresh(event)
+        assert event.seats_available == 50
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
+
+    assert response.status_code == 422
 def test_booking_schema_accepts_assessment_tickets_field():
     from app.schemas.booking import BookingCreate
 
