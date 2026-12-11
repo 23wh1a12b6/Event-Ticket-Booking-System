@@ -633,3 +633,92 @@ def test_admin_can_update_event(client):
             next(db_generator)
         except StopIteration:
             pass
+def test_delete_event_requires_authentication(client):
+    response = client.delete("/api/events/1")
+
+    assert response.status_code == 401
+def test_delete_event_rejects_regular_user(client):
+    from app.models import User
+    from app.services.security import create_access_token
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    user = User(
+        username="deleteuser",
+        email="deleteuser@example.com",
+        hashed_password="hashed_password",
+        role="user"
+    )
+
+    try:
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+        token = create_access_token({"sub": str(user.id)})
+
+        response = client.delete(
+            "/api/events/1",
+            headers={"Authorization": f"Bearer {token}"}
+        )
+
+        assert response.status_code == 403
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
+def test_admin_can_delete_event(client):
+    from datetime import datetime, timedelta
+    from app.models import User, Event
+    from app.services.security import create_access_token
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    admin = User(
+        username="deleteadmin",
+        email="deleteadmin@example.com",
+        hashed_password="hashed_password",
+        role="admin"
+    )
+
+    event = Event(
+        event_code="DELETE101",
+        name="Event to Delete",
+        venue="Hyderabad",
+        category="Technology",
+        event_datetime=datetime.now() + timedelta(days=30),
+        ticket_price=500,
+        seats_available=100
+    )
+
+    try:
+        db.add_all([admin, event])
+        db.commit()
+        db.refresh(admin)
+        db.refresh(event)
+
+        event_id = event.id
+        token = create_access_token({"sub": str(admin.id)})
+
+        response = client.delete(
+            f"/api/events/{event_id}",
+            headers={"Authorization": f"Bearer {token}"}
+        )
+
+        assert response.status_code == 200
+
+        deleted_event = db.query(Event).filter(
+            Event.id == event_id
+        ).first()
+
+        assert deleted_event is None
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
