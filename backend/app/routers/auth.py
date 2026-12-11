@@ -5,7 +5,8 @@ from app.database import get_db
 from app.models import User
 from app.schemas.auth import UserRegister
 from app.services.security import hash_password
-
+from app.schemas.auth import UserRegister, UserLogin
+from app.services.security import hash_password, verify_password
 router = APIRouter()
 
 
@@ -38,4 +39,26 @@ def register(
     return {
         "message": "User registered successfully",
         "user_id": new_user.id
+    }
+@router.post("/login", status_code=200)
+def login(
+    user_data: UserLogin,
+    db: Session = Depends(get_db)
+):
+    user = db.query(User).filter(
+        User.email == user_data.email
+    ).first()
+
+    if not user or not verify_password(
+        user_data.password,
+        user.hashed_password
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password"
+        )
+
+    return {
+        "message": "Login successful",
+        "user_id": user.id
     }

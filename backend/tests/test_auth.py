@@ -84,3 +84,50 @@ def test_register_stores_hashed_password(client):
             next(db_generator)
         except StopIteration:
             pass
+def test_login_endpoint_exists(client):
+    client.post(
+        "/api/auth/register",
+        json={
+            "username": "navya",
+            "email": "navya@example.com",
+            "password": "TestPassword123"
+        }
+    )
+
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "navya@example.com",
+            "password": "TestPassword123"
+        }
+    )
+    assert response.status_code == 200
+def test_login_rejects_incorrect_password(client):
+    client.post(
+        "/api/auth/register",
+        json={
+            "username": "navya",
+            "email": "navya@example.com",
+            "password": "TestPassword123"
+        }
+    )
+
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "navya@example.com",
+            "password": "WrongPassword123"
+        }
+    )
+
+    assert response.status_code == 401
+def test_login_rejects_unregistered_email(client):
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "unknown@example.com",
+            "password": "TestPassword123"
+        }
+    )
+
+    assert response.status_code == 401
