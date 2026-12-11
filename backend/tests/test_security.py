@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from app.services.security import get_current_user_id
 from fastapi import HTTPException
 import pytest
+from app.services.security import hash_password, verify_password
 def test_create_access_token_returns_string():
     token = create_access_token({"sub": "1"})
 
@@ -56,3 +57,11 @@ def test_get_current_user_id_rejects_missing_user_id():
         get_current_user_id(token)
 
     assert exc_info.value.status_code == 401
+def test_password_hashing_and_verification():
+    password = "TestPassword123"
+
+    hashed_password = hash_password(password)
+
+    assert hashed_password != password
+    assert verify_password(password, hashed_password) is True
+    assert verify_password("WrongPassword123", hashed_password) is False
