@@ -1,7 +1,7 @@
 import pytest
 from datetime import datetime, timedelta
 from decimal import Decimal
-
+# from app.database import get_db
 from sqlalchemy.exc import IntegrityError
 
 from app.database import get_db
@@ -199,6 +199,241 @@ def test_get_events_excludes_past_events(client):
 
         assert "EVT004" not in event_codes
         assert "EVT005" in event_codes
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
+def test_create_event_requires_authentication(client):
+    response = client.post(
+        "/api/events",
+        json={}
+    )
+
+    assert response.status_code == 401
+def test_create_event_rejects_regular_user(client):
+    from app.models import User
+    from app.services.security import create_access_token
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    user = User(
+        username="normaluser",
+        email="normal@example.com",
+        hashed_password="hashed_password",
+        role="user"
+    )
+
+    try:
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+        token = create_access_token({"sub": str(user.id)})
+
+        response = client.post(
+            "/api/events",
+            json={},
+            headers={"Authorization": f"Bearer {token}"}
+        )
+
+        assert response.status_code == 403
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
+def test_create_event_allows_admin(client):
+    from app.models import User
+    from app.services.security import create_access_token
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    admin = User(
+        username="adminuser",
+        email="admin@example.com",
+        hashed_password="hashed_password",
+        role="admin"
+    )
+
+    try:
+        db.add(admin)
+        db.commit()
+        db.refresh(admin)
+
+        token = create_access_token({"sub": str(admin.id)})
+
+        response = client.post(
+            "/api/events",
+           json={
+    "event_code": "ADMIN101",
+    "name": "Admin Test Event",
+    "venue": "Hyderabad",
+    "category": "Technology",
+    "event_datetime": "2030-05-20T10:00:00",
+    "ticket_price": 500,
+    "seats_available": 100
+},
+            headers={"Authorization": f"Bearer {token}"}
+        )
+
+        assert response.status_code == 201
+        assert response.json()["event_code"] == "ADMIN101"
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
+def test_admin_can_create_and_store_event(client):
+    from datetime import datetime, timedelta
+
+    from app.database import get_db
+    from app.models import Event, User
+    from app.services.security import create_access_token
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    admin = User(
+        username="eventadmin",
+        email="eventadmin@example.com",
+        hashed_password="hashed_password",
+        role="admin"
+    )
+
+    try:
+        db.add(admin)
+        db.commit()
+        db.refresh(admin)
+
+        token = create_access_token({"sub": str(admin.id)})
+
+        event_data = {
+            "event_code": "EVT100",
+            "name": "Python Conference",
+            "venue": "Hyderabad",
+            "category": "Technology",
+            "event_datetime": (
+                datetime.now() + timedelta(days=5)
+            ).isoformat(),
+            "ticket_price": 500.00,
+            "seats_available": 100
+        }
+
+        response = client.post(
+            "/api/events",
+            json=event_data,
+            headers={"Authorization": f"Bearer {token}"}
+        )
+
+        assert response.status_code == 201
+
+        saved_event = db.query(Event).filter(
+            Event.event_code == "EVT100"
+        ).first()
+
+        assert saved_event is not None
+        assert saved_event.name == "Python Conference"
+        assert saved_event.seats_available == 100
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
+def test_create_event_rejects_duplicate_event_code(client):
+    from app.models import User
+    from app.services.security import create_access_token
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    admin = User(
+        username="duplicateadmin",
+        email="duplicateadmin@example.com",
+        hashed_password="hashed_password",
+        role="admin"
+    )
+
+    try:
+        db.add(admin)
+        db.commit()
+        db.refresh(admin)
+
+        token = create_access_token({"sub": str(admin.id)})
+        headers = {"Authorization": f"Bearer {token}"}
+
+        event_data = {
+            "event_code": "DUP101",
+            "name": "Duplicate Test Event",
+            "venue": "Hyderabad",
+            "category": "Technology",
+            "event_datetime": "2030-05-20T10:00:00",
+            "ticket_price": 500,
+            "seats_available": 100
+        }
+
+        first_response = client.post(
+            "/api/events",
+            json=event_data,
+            headers=headers
+        )
+
+        second_response = client.post(
+            "/api/events",
+            json=event_data,
+            headers=headers
+        )
+
+        assert first_response.status_code == 201
+        assert second_response.status_code == 409
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
+def test_create_event_rejects_past_event(client):
+    from app.models import User
+    from app.services.security import create_access_token
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    admin = User(
+        username="pastadmin",
+        email="pastadmin@example.com",
+        hashed_password="hashed_password",
+        role="admin"
+    )
+
+    try:
+        db.add(admin)
+        db.commit()
+        db.refresh(admin)
+
+        token = create_access_token({"sub": str(admin.id)})
+
+        response = client.post(
+            "/api/events",
+            json={
+                "event_code": "PAST101",
+                "name": "Past Event",
+                "venue": "Hyderabad",
+                "category": "Technology",
+                "event_datetime": "2020-01-01T10:00:00",
+                "ticket_price": 500,
+                "seats_available": 100
+            },
+            headers={"Authorization": f"Bearer {token}"}
+        )
+
+        assert response.status_code == 400
 
     finally:
         try:
