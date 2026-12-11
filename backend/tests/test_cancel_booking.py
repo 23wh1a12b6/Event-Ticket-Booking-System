@@ -277,3 +277,36 @@ def test_booking_cannot_be_cancelled_after_event_starts(client):
             next(db_generator)
         except StopIteration:
             pass
+def test_cancel_nonexistent_booking_returns_404(client):
+    from app.database import get_db
+    from app.models import User
+    from app.services.security import create_access_token
+
+    db_generator = client.app.dependency_overrides[get_db]()
+    db = next(db_generator)
+
+    try:
+        user = User(
+            username="missingbooking",
+            email="missingbooking@example.com",
+            hashed_password="hashed-password",
+            role="user"
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+        token = create_access_token({"sub": str(user.id)})
+
+        response = client.post(
+            "/api/bookings/99999/cancel",
+            headers={"Authorization": f"Bearer {token}"}
+        )
+
+        assert response.status_code == 404
+
+    finally:
+        try:
+            next(db_generator)
+        except StopIteration:
+            pass
