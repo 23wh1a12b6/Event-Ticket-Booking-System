@@ -216,3 +216,23 @@ def test_register_rejects_empty_username(client):
     )
 
     assert response.status_code == 422
+def test_login_returns_user_role(client):
+    client.post(
+        "/api/auth/register",
+        json={
+            "username": "roleuser",
+            "email": "roleuser@example.com",
+            "password": "TestPassword123"
+        }
+    )
+
+    response = client.post(
+        "/api/auth/login",
+        json={
+            "email": "roleuser@example.com",
+            "password": "TestPassword123"
+        }
+    )
+
+    assert response.status_code == 200
+    assert response.json()["role"] == "user"

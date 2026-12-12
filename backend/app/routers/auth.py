@@ -67,6 +67,7 @@ def login(
     return {
         "message": "Login successful",
         "user_id": user.id,
+        "role": user.role,
         "access_token": access_token,
         "token_type": "bearer"
     }
